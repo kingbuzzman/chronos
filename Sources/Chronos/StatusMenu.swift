@@ -6,12 +6,14 @@ import ChronosCore
 @MainActor final class StatusMenu: NSObject, NSMenuDelegate {
     private let recorder: Recorder
     private let allowances: AllowanceWatcher
+    private let firefox: FirefoxCheck
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
 
-    init(recorder: Recorder, allowances: AllowanceWatcher) {
+    init(recorder: Recorder, allowances: AllowanceWatcher, firefox: FirefoxCheck) {
         self.recorder = recorder
         self.allowances = allowances
+        self.firefox = firefox
         super.init()
         // A template image: macOS tints it for light and dark menu bars.
         let icon = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
@@ -45,10 +47,16 @@ import ChronosCore
         if allowances.hasAllowances, allowances.notificationsDenied {
             menu.addItem(info("⚠︎ Notifications not allowed: you won't hear when an allowance runs out"))
         }
+        if let problem = firefox.problem {
+            menu.addItem(info("⚠︎ Firefox's sites aren't reaching Chronos", hover: FirefoxHealth.describe(problem)))
+        }
         // Noticed next time, if turned off in System Settings since.
         allowances.refreshPermission()
         menu.addItem(.separator())
         menu.addItem(action("Open Viewer", #selector(openViewer)))
+        if FirefoxCheck.firefoxIsInstalled {
+            menu.addItem(action("Check Firefox Connection…", #selector(checkFirefox)))
+        }
         menu.addItem(.separator())
         let settings = action("Settings…", #selector(openSettings), key: ",")
         // macOS 27 can add its own icon to an item named like this one.
@@ -75,6 +83,21 @@ import ChronosCore
             userInfo: nil,
             deliverImmediately: true
         )
+    }
+
+    /// Checks every link from chronos-ff to Chronos now, and shows how each one did.
+    @objc private func checkFirefox() {
+        Task {
+            let health = await firefox.check()
+            let alert = NSAlert()
+            alert.messageText =
+                health.problem == nil
+                ? "Firefox's sites are reaching Chronos" : "Firefox's sites aren't reaching Chronos"
+            alert.informativeText = health.lines(now: Int(Date().timeIntervalSince1970)).joined(separator: "\n")
+            // A background app's alert would open behind the app in front.
+            NSApp.activate()
+            alert.runModal()
+        }
     }
 
     private func launchViewer(arguments: [String] = []) {

@@ -4,6 +4,11 @@ Each release's notes on GitHub come from its section here (see `.github/workflow
 
 ## Unreleased
 
+- If Firefox's sites stop reaching Chronos, a notification says so and what to do. Chronos checks once an hour
+  while Firefox is open, and **Check Firefox Connection…** in the menu checks right away, step by step.
+- The Firefox extension now has a toolbar button: a red **!** while it can't reach Chronos, and a popup showing why,
+  when Chronos last asked, and what it last sent.
+
 ## 0.2.0
 
 Settings, for the hours you keep and the time you allow.

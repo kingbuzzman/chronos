@@ -7,7 +7,8 @@ lives in the menu bar, stays dormant between focus changes, and keeps everything
 
 - **Dormant.** No polling and no timers in the steady state. Chronos wakes only when macOS tells it focus or session
   state changed, writes, and goes back to sleep. The exceptions are one-shot: the one-second settle, and, while
-  something with an allowance is in front, a wake-up for the moment it runs out.
+  something with an allowance is in front, a wake-up for the moment it runs out. The one steady timer is the hourly
+  check that chronos-ff still answers, and only while Firefox is running.
 - **Local.** One SQLite file on disk. Nothing leaves the Mac.
 - **Never lose data.** The schema is versioned, and migrations back up the old file before touching it.
 - **Never invent time.** When the true end of a slot is unknown, record less time, not more.
@@ -107,6 +108,28 @@ recorder ◀── "github.com" ─────── chronos-ff-host ◀── 
 - **The extension reconnects** every 30 seconds while its channel is closed, so Chronos can still ask after a helper
   dies.
 
+**Checking it works:** a broken link anywhere above is otherwise silent: Firefox's time just becomes "Not identified".
+
+- **Once an hour while Firefox is running** (first 2 minutes after it starts), the recorder checks every link. If
+  Firefox's sites aren't arriving, it sends a notification saying which link is broken and what to do, replacing the
+  last one, and the menu shows a warning line until a check passes. With Firefox closed, nothing is scheduled.
+- **"Check Firefox Connection…"** in the menu runs the same check at once and shows each link's result.
+- **The check:**
+  1. Reads Firefox's registration file: it must exist, be for `com.kingbuzzman.chronos` and `chronos-ff@kingbuzzman`,
+     and point at a helper that can run.
+  2. Pings the helper (`com.kingbuzzman.chronos.ff.ping`). Only a running helper answers (`…ff.pong`), with how many
+     of the extension's messages it passed on and threw away, and Firefox runs it only while the extension is
+     connected.
+  3. Asks the extension for its domain, without forgetting the last one. An answer within 5 seconds passes the check
+     whatever else looks off, so an older helper that doesn't know pings still passes.
+- **The helper says hello** to the extension when it starts, so the extension knows Firefox could start it.
+- **The extension's toolbar button** shows a red "!" while its channel is down. Its popup shows the channel's state,
+  Firefox's error when it closed (such as "No such native application"), when Chronos last asked, the domain last
+  sent, what to do next, and a button to reconnect or send the domain now.
+- **The system log** shows each step, domains redacted:
+  `log stream --predicate 'subsystem == "com.kingbuzzman.chronos"' --level debug`. The helper logs as `ff-host`, the
+  recorder's side as `firefox`. The extension logs to its console (about:debugging → This Firefox → Inspect).
+
 **Installing:** `make ff-register` writes Firefox's registration file, the one file outside the project, to
 `~/Library/Application Support/Mozilla/NativeMessagingHosts/com.kingbuzzman.chronos.json`. It points at this build's
 `Chronos.app`, or another with `CHRONOS_APP=…`. Regular Firefox only keeps extensions Mozilla has signed, so until
@@ -143,7 +166,8 @@ Storing titles or other metadata can be revisited later as a migration.
 
 ## Events
 
-Everything is driven by notifications. The only timer is the one-second blip check below.
+Everything is driven by notifications. The only timers are the one-second blip check below, and the hourly Firefox
+check while Firefox is running.
 
 | Event | Source | Action |
 |---|---|---|
@@ -286,8 +310,10 @@ Clicking the icon shows a menu:
 Today: 6h 42m                 (not clickable)
 Top: Google Chrome — 2h 10m   (not clickable)
 Accessibility not granted     (not clickable; shown only while a permission is missing, Notifications too)
+Firefox's sites aren't …      (not clickable; shown only while the last Firefox check failed)
 ───────────────
 Open Viewer
+Check Firefox Connection…     (shown only if Firefox is installed)
 ───────────────
 Settings…                     (⌘,)
 Quit
@@ -422,7 +448,7 @@ chronos/
 │   ├── ChronosFirefoxHost/  # chronos-ff-host: relays between the Firefox extension and the recorder
 │   └── IconMaker/           # build-time only: renders the app icon from ChronosCore's Logo
 ├── Tests/ChronosCoreTests/
-└── chronos-ff/              # the Firefox extension: manifest, domain.js (+ node tests), background.js
+└── chronos-ff/              # the Firefox extension: manifest, domain.js (+ node tests), background.js, popup
 ```
 
 **Logo:** a wristwatch at ten past ten, white on a black rounded square for the app icon, and the bare watch as a
@@ -453,6 +479,7 @@ terminal, against `build/chronos.sqlite` instead of the real database (`CHRONOS_
 - **Allowances:** sites with subdomains but not lookalikes, apps and programs, time only during a label or outside
   every label, when one runs out across windows, when to notify and remind, and old schedule files without them.
 - **Native messaging framing:** whole, partial and back-to-back messages, and a broken length.
+- **Firefox check:** each way the registration file can be wrong, and which broken link is reported first.
 - **chronos-ff's `domainOf`** (`node --test chronos-ff/*.test.js`, part of `make test`): only the domain, never a path, query
   or password.
 
