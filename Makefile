@@ -1,4 +1,14 @@
 VERSION := $(shell cat VERSION)
+# What the app reports, in both bundles' Info.plist: VERSION as is with FINAL=1, which CI sets only when building what
+# release.yml will publish; VERSION-dev<commit> in any other CI build; VERSION-devYYYYMMDD.HHMMSS, the local time of the
+# build, anywhere else. The Firefox extension stays at VERSION: Firefox only takes versions made of numbers.
+ifeq ($(FINAL),1)
+BUILD_VERSION := $(VERSION)
+else ifeq ($(CI),true)
+BUILD_VERSION := $(VERSION)-dev$(shell git rev-parse --short HEAD)
+else
+BUILD_VERSION := $(VERSION)-dev$(shell date +%Y%m%d.%H%M%S)
+endif
 # Everything a build makes goes in BUILD, so make clean deletes just that.
 BUILD := build
 # Every swift command takes it, so SwiftPM builds in BUILD rather than its default .build.
@@ -54,8 +64,8 @@ $(APP): $(SOURCES) $(RESOURCES) $(ICON) VERSION Makefile
 		$(APP)/Contents/Helpers/chronos-ff-host
 	/usr/bin/install -S -m 644 Resources/Chronos-Info.plist $(APP)/Contents/Info.plist
 	/usr/bin/install -S -m 644 Resources/Viewer-Info.plist $(VIEWER)/Contents/Info.plist
-	plutil -replace CFBundleShortVersionString -string "$(VERSION)" $(APP)/Contents/Info.plist
-	plutil -replace CFBundleShortVersionString -string "$(VERSION)" $(VIEWER)/Contents/Info.plist
+	plutil -replace CFBundleShortVersionString -string "$(BUILD_VERSION)" $(APP)/Contents/Info.plist
+	plutil -replace CFBundleShortVersionString -string "$(BUILD_VERSION)" $(VIEWER)/Contents/Info.plist
 	codesign --force --sign "$(SIGN_IDENTITY)" --options runtime $(VIEWER)
 	codesign --force --sign "$(SIGN_IDENTITY)" --options runtime --identifier com.kingbuzzman.chronos.ff-host \
 		$(APP)/Contents/Helpers/chronos-ff-host

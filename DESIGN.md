@@ -503,7 +503,7 @@ minutes a day during Work. Going over brings a notification, and that's all.
 Settings (⌘, or the app menu in the viewer, or "Settings…" in the menu bar) has four panes, and opens on the first.
 **General** turns opening at login on and off (below). **Schedule** edits the
 labels above, and **Allowances** the allowances. **About** (also "About Chronos") shows the version from the bundle ("Development build" outside one),
-links to the project, this version's release notes and new issues, how much has been recorded since when, and where
+links to the project, this version's release notes (all of them for a `-dev` build, which has none) and new issues, how much has been recorded since when, and where
 the database is. Its icon's hands show the current time.
 
 ### Opening at login

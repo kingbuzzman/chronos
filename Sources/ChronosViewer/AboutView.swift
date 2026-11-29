@@ -107,9 +107,10 @@ struct AboutView: View {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     }
 
-    /// This version's release, or every release for a development build.
+    /// This version's release, or every release for a development build: one outside a bundle, or `make`'s
+    /// `0.3.0-dev…`, which has none.
     private var releaseNotes: URL {
-        guard let version else { return Self.project.appendingPathComponent("releases") }
+        guard let version, !version.contains("-dev") else { return Self.project.appendingPathComponent("releases") }
         return Self.project.appendingPathComponent("releases/tag/v\(version)")
     }
 

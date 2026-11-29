@@ -134,6 +134,13 @@ The first build asks whether codesign may use the key: enter your login password
 certificate with `CODESIGN_IDENTITY="Apple Development: …"`, or none with `CODESIGN_IDENTITY=`, which signs ad hoc:
 macOS then asks for both permissions again after every build. CI builds are signed ad hoc.
 
+#### Versions
+
+`VERSION` holds the next release, but only the build CI releases is called that. Any other build has `-dev` on the end,
+so Settings → About tells it apart from a release: `0.3.0-dev20261129.153933`, the local time it was built, or
+`0.3.0-dev1d690f6`, the commit, from CI. Build with `FINAL=1` for the plain version. The Firefox extension is always
+plain `VERSION`, since Firefox only takes versions made of numbers.
+
 ## License
 
 Chronos is released under the [MIT License](LICENSE).
