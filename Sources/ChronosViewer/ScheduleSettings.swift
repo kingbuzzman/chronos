@@ -5,6 +5,7 @@ import SwiftUI
 /// Labels for parts of the week, each with its hours. Saved as you go, while no two overlap.
 struct ScheduleSettings: View {
     @Bindable var store: ScheduleStore
+    let daysOff: DaysOffStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -36,6 +37,8 @@ struct ScheduleSettings: View {
                     .padding(.vertical, 2)
                 }
             }
+
+            DaysOffSettings(store: store, daysOff: daysOff)
 
             if let conflict = store.draft.conflicts.first {
                 Notice(symbol: "exclamationmark.triangle.fill", color: .orange) {

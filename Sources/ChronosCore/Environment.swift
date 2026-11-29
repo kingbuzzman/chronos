@@ -45,6 +45,18 @@ package enum FirefoxCheckChannel {
     package static let linesKey = "lines"
 }
 
+/// Viewer ↔ recorder: days off (`DaysOff`). Only the recorder reads calendars, so only it asks macOS for the
+/// permission; it writes what it read to `Paths.daysOff` and says so. A recorder that isn't running answers nothing.
+package enum DaysOffChannel {
+    /// Viewer → recorder: ask macOS for calendar access, if it never has, then read the days off again.
+    package static let ask = Notification.Name("com.kingbuzzman.chronos.daysoff.ask")
+    /// Viewer → recorder: read the days off again now, such as when Settings opens, since access may have been
+    /// turned on or off in System Settings meanwhile.
+    package static let refresh = Notification.Name("com.kingbuzzman.chronos.daysoff.refresh")
+    /// Recorder → viewer: `Paths.daysOff` was written.
+    package static let saved = Notification.Name("com.kingbuzzman.chronos.daysoff.saved")
+}
+
 package enum LoginStatus: String, Sendable {
     case on, off
     /// Registered, but turned off under System Settings → General → Login Items until allowed there.
@@ -68,6 +80,11 @@ package enum Paths {
     /// labels either. The viewer writes it; the recorder only reads its allowances.
     package static var schedule: String {
         URL(fileURLWithPath: database).deletingLastPathComponent().appendingPathComponent("schedule.json").path
+    }
+
+    /// The `DaysOff` the recorder last read, next to the schedule. The recorder writes it; the viewer only reads it.
+    package static var daysOff: String {
+        URL(fileURLWithPath: schedule).deletingLastPathComponent().appendingPathComponent("days-off.json").path
     }
 
     /// The recorder's `InstanceLock`. Always in `folder`, whatever the database: one recorder per user, even when

@@ -1,26 +1,31 @@
 package import Foundation
 
 /// Named parts of the week, such as Work from 9 to 5 on weekdays, for splitting reports, and the allowances, which can
-/// count only during one of them. Time outside every label is unscheduled. Nothing in the database refers to a
-/// schedule: it changes how time is shown, and when to say an allowance is used up, never what's recorded.
+/// count only during one of them. Time outside every label is unscheduled, and so is all of a day off (`DaysOff`).
+/// Nothing in the database refers to a schedule: it changes how time is shown, and when to say an allowance is used
+/// up, never what's recorded.
 package struct Schedule: Codable, Equatable, Sendable {
     package var labels: [Label]
     package var allowances: [Allowance]
+    /// The calendar whose all-day events are days off, or nil for none.
+    package var daysOffCalendar: CalendarChoice?
 
-    package init(labels: [Label] = [], allowances: [Allowance] = []) {
+    package init(labels: [Label] = [], allowances: [Allowance] = [], daysOffCalendar: CalendarChoice? = nil) {
         self.labels = labels
         self.allowances = allowances
+        self.daysOffCalendar = daysOffCalendar
     }
 
     private enum CodingKeys: String, CodingKey {
-        case labels, allowances
+        case labels, allowances, daysOffCalendar
     }
 
-    /// Schedules saved before allowances existed have none.
+    /// Schedules saved before allowances existed have none, and before days off, no calendar for them.
     package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         labels = try container.decode([Label].self, forKey: .labels)
         allowances = try container.decodeIfPresent([Allowance].self, forKey: .allowances) ?? []
+        daysOffCalendar = try container.decodeIfPresent(CalendarChoice.self, forKey: .daysOffCalendar)
     }
 
     /// Minutes in a day, and in a week.
@@ -63,8 +68,9 @@ package struct Schedule: Codable, Equatable, Sendable {
     /// Splits `[from, to)` into consecutive windows, one per stretch of a label and one per stretch between them
     /// (`nil`, unscheduled), in local time. Together they cover the interval exactly once, so the totals of every
     /// label and of unscheduled time add up to the whole. Days with a clock change keep their wall-clock hours: 9 to 5
-    /// is 9 to 5, even on a 23-hour day.
-    package func windows(from: Int, to: Int, calendar: Calendar) -> [Window] {
+    /// is 9 to 5, even on a 23-hour day. On `daysOff`, no hours start: hours from the day before still run into one,
+    /// and its own hours that would run past midnight don't.
+    package func windows(from: Int, to: Int, calendar: Calendar, daysOff: Set<LocalDate> = []) -> [Window] {
         guard from < to else { return [] }
         var labeled: [Window] = []
         // From the day before, for hours that run past midnight into the period.
@@ -75,7 +81,8 @@ package struct Schedule: Codable, Equatable, Sendable {
         )!
         while Int(day.timeIntervalSince1970) < to {
             let weekday = calendar.component(.weekday, from: day)
-            for label in labels {
+            let off = daysOff.contains(LocalDate(day, timeZone: calendar.timeZone))
+            for label in labels where !off {
                 for hours in label.hours where hours.days.contains(weekday) {
                     let start = time(minute: hours.start, of: day, calendar: calendar)
                     let end = time(minute: hours.start + hours.length, of: day, calendar: calendar)
@@ -156,6 +163,18 @@ extension Schedule {
                 let start = (day - 1) * Schedule.day + self.start
                 return start..<(start + length)
             }
+        }
+    }
+
+    /// A calendar chosen for days off: EventKit's identifier, and its title, to find it again if a sync from scratch
+    /// gives it a new identifier.
+    package struct CalendarChoice: Codable, Equatable, Sendable {
+        package var id: String
+        package var title: String
+
+        package init(id: String, title: String) {
+            self.id = id
+            self.title = title
         }
     }
 

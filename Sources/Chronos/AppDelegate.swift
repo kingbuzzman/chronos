@@ -8,6 +8,7 @@ import ChronosCore
     private var allowances: AllowanceWatcher?
     private let loginItem = LoginItem()
     private var firefox: FirefoxCheck?
+    private var daysOff: DaysOffReader?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
@@ -26,11 +27,15 @@ import ChronosCore
 
             let recorder = Recorder(store: store)
             let allowances = AllowanceWatcher(database: store.database)
+            let daysOff = DaysOffReader()
+            allowances.daysOff = daysOff.dates
+            daysOff.changed = { allowances.daysOff = $0 }
             recorder.recorded = { allowances.focusChanged($0) }
             recorder.start()
             let firefox = FirefoxCheck(link: recorder.details.firefox)
             self.recorder = recorder
             self.allowances = allowances
+            self.daysOff = daysOff
             self.firefox = firefox
             statusMenu = StatusMenu(recorder: recorder, allowances: allowances, firefox: firefox)
         } catch {

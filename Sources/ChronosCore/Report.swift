@@ -134,19 +134,22 @@ package enum Report {
         )
     }
 
-    /// Time per app in `period`, split by `schedule`'s labels, with `nil` for unscheduled time.
+    /// Time per app in `period`, split by `schedule`'s labels, with `nil` for unscheduled time, which is all of a day
+    /// off.
     package static func apps(
         _ database: Database,
         in period: Period,
         at date: Date,
         by schedule: Schedule,
+        daysOff: Set<LocalDate> = [],
         calendar: Calendar
     ) throws -> [UUID?: [AppTotal]] {
         let interval = period.interval(containing: date, calendar: calendar)
         let windows = schedule.windows(
             from: Int(interval.start.timeIntervalSince1970),
             to: Int(interval.end.timeIntervalSince1970),
-            calendar: calendar
+            calendar: calendar,
+            daysOff: daysOff
         )
         return try apps(database, windows: windows, now: Int(date.timeIntervalSince1970))
     }

@@ -17,6 +17,10 @@ private let log = Logger(subsystem: BundleID.recorder, category: "allowances")
     private let database: Database
     private let calendar = Calendar.autoupdatingCurrent
     private var schedule = Schedule()
+    /// From `DaysOffReader`: no label's time counts on them.
+    var daysOff: Set<LocalDate> = [] {
+        didSet { if daysOff != oldValue { check() } }
+    }
     /// The schedule file's modification date when last read, to read it again only once it has changed.
     private var scheduleDate: Date?
     /// What the open slot is for, or nil while not recording.
@@ -73,7 +77,13 @@ private let log = Logger(subsystem: BundleID.recorder, category: "allowances")
         var next: Int?
         for allowance in schedule.allowances where allowance.subject.matches(focus) {
             do {
-                let usage = try allowance.usage(database, schedule: schedule, at: now, calendar: calendar)
+                let usage = try allowance.usage(
+                    database,
+                    schedule: schedule,
+                    daysOff: daysOff,
+                    at: now,
+                    calendar: calendar
+                )
                 let decision = usage.next(now: seconds, lastNotice: lastNotice[allowance.id], reminder: Self.reminder)
                 if decision.notify {
                     lastNotice[allowance.id] = seconds

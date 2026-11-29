@@ -6,6 +6,7 @@ import SwiftUI
 /// Allowances: time for an app, a site or a Terminal program, a day, week or month. Saved as you go.
 struct AllowanceSettings: View {
     @Bindable var store: ScheduleStore
+    let daysOff: DaysOffStore
     @State private var usage: [UUID: Allowance.Usage] = [:]
     @State private var recent: [Allowance.Subject] = []
     @State private var addingSite = false
@@ -56,6 +57,7 @@ struct AllowanceSettings: View {
         .onAppear(perform: loadRecent)
         .onChange(of: store.draft.allowances) { loadUsage() }
         .onChange(of: store.draft.labels) { loadUsage() }
+        .onChange(of: daysOff.dates) { loadUsage() }
         // The time used keeps counting while the pane is open.
         .task {
             while !Task.isCancelled {
@@ -126,6 +128,7 @@ struct AllowanceSettings: View {
             usage[allowance.id] = try? allowance.usage(
                 database,
                 schedule: store.draft,
+                daysOff: daysOff.dates,
                 at: now,
                 calendar: .autoupdatingCurrent
             )

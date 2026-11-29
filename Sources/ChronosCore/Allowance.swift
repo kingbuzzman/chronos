@@ -109,14 +109,21 @@ package struct Allowance: Codable, Equatable, Identifiable, Sendable {
     /// The allowance in seconds.
     package var seconds: Int { max(amount, 0) * (unit == .minutes ? 60 : 3600) }
 
-    /// How much of the allowance is used in the period containing `date`, counting the open slot up to `date`.
-    package func usage(_ database: Database, schedule: Schedule, at date: Date, calendar: Calendar) throws -> Usage {
+    /// How much of the allowance is used in the period containing `date`, counting the open slot up to `date`. On
+    /// `daysOff`, one during a label doesn't count, and one for unscheduled time counts all day.
+    package func usage(
+        _ database: Database,
+        schedule: Schedule,
+        daysOff: Set<LocalDate> = [],
+        at date: Date,
+        calendar: Calendar
+    ) throws -> Usage {
         let interval = per.period.interval(containing: date, calendar: calendar)
         let start = Int(interval.start.timeIntervalSince1970)
         let end = Int(interval.end.timeIntervalSince1970)
         let windows =
             during.map { during in
-                schedule.windows(from: start, to: end, calendar: calendar).filter(during.contains)
+                schedule.windows(from: start, to: end, calendar: calendar, daysOff: daysOff).filter(during.contains)
             } ?? [Schedule.Window(label: nil, start: start, end: end)]
         let now = Int(date.timeIntervalSince1970)
         return Usage(

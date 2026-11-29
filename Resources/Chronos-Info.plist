@@ -24,6 +24,8 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Chronos reads the address of your browser's current tab to record which site you're on. Only the site's name is saved, never the full address.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Chronos reads all-day events from the one calendar you choose in Settings, to know your days off. It never adds, changes or deletes events.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

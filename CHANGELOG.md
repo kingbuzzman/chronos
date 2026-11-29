@@ -4,6 +4,10 @@ Each release's notes on GitHub come from its section here (see `.github/workflow
 
 ## Unreleased
 
+- Days off: choose a calendar in Settings → Schedule, and on its all-day events, like holidays, labels are off and
+  the whole day is Unscheduled. It applies to the past too. Chronos asks to read your calendars only when you choose
+  one, and never changes them; without access, labels work as before.
+
 ## 0.3.0
 
 Firefox that says when it's lost touch, and Chronos at login.

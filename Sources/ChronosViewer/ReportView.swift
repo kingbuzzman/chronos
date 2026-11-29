@@ -15,6 +15,7 @@ import SwiftUI
     }
 
     let schedule: ScheduleStore
+    let daysOff: DaysOffStore
     var period = Period.day
     var slice = Slice.all
     private var all: [AppTotal] = []
@@ -22,8 +23,9 @@ import SwiftUI
     private(set) var byLabel: [UUID?: [AppTotal]] = [:]
     private var failure: String?
 
-    init(schedule: ScheduleStore) {
+    init(schedule: ScheduleStore, daysOff: DaysOffStore) {
         self.schedule = schedule
+        self.daysOff = daysOff
     }
 
     /// The apps in the slice on screen.
@@ -72,7 +74,14 @@ import SwiftUI
             byLabel =
                 labels.isEmpty
                 ? [:]
-                : try Report.apps(database, in: period, at: now, by: schedule.saved, calendar: .autoupdatingCurrent)
+                : try Report.apps(
+                    database,
+                    in: period,
+                    at: now,
+                    by: schedule.saved,
+                    daysOff: daysOff.dates,
+                    calendar: .autoupdatingCurrent
+                )
             failure = nil
         } catch {
             (all, byLabel, failure) = ([], [:], "\(error)")
@@ -135,6 +144,7 @@ struct ReportView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: model.period) { model.load() }
         .onChange(of: model.schedule.saved) { withAnimation(.easeInOut(duration: 0.15)) { model.load() } }
+        .onChange(of: model.daysOff.dates) { withAnimation(.easeInOut(duration: 0.15)) { model.load() } }
     }
 
     /// "today", or "of Work today".

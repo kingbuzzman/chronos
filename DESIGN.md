@@ -32,15 +32,16 @@ Chronos.app/                          recorder: menu bar icon, events, writes SQ
 | Runs | Always, as a background agent (`LSUIElement`) | Only while open |
 | Owns | Menu bar icon, event listeners, all recording, allowance notifications | Charts, forgetting a site, Settings |
 | Database | Read-write | Read-only (`SQLITE_OPEN_READONLY`), plus a read-write connection only to forget a site |
-| Permissions | Accessibility, Automation (per browser), Notifications | None |
+| Permissions | Accessibility, Automation (per browser), Notifications, Calendars (only if asked for) | None |
 | UI frameworks | AppKit only, no SwiftUI or Charts | SwiftUI and Swift Charts |
 
 - Both are named "Chronos" and share the icon. The recorder never shows in the Dock; the viewer does, only while
   its window is open.
 - They're built, versioned and signed together, so they can't be mismatched.
-- The database and `schedule.json` are the only data they share. The recorder passes nothing to the viewer except,
-  when testing, the database path; the rest are nudges by distributed notification ("show Settings", "the schedule
-  was saved", and opening at login's question and answer).
+- The database, `schedule.json` and `days-off.json` are the only data they share. The recorder passes nothing to the
+  viewer except, when testing, the database path; the rest are nudges by distributed notification ("show Settings",
+  "the schedule was saved", "the days off were written", and opening at login's and calendar access's questions and
+  answers).
 - Focus time on any `com.kingbuzzman.chronos.*` bundle ID is recorded as Chronos.
 - Quitting the recorder quits the viewer.
 - The recorder is a background app in your login session, not a launchd daemon: a daemon can't see the user's windows.
@@ -436,6 +437,33 @@ Monday, Tuesday and Thursday. The rest of the week is **Unscheduled**.
   a chip per label, plus Unscheduled, shows just its apps, with bars in its color. Clicking the chip again shows all
   apps.
 
+#### Days off
+
+On a day off, such as a holiday, no label applies: the whole day is Unscheduled. Days off are the all-day events of
+one calendar chosen in Settings → Schedule, so they're kept in Calendar, not in Chronos.
+
+- **Display only,** like labels: they apply to the past too, so a holiday added afterwards fixes that week's report.
+- **Hours belong to the day they start.** Wednesday's 22:00 to 02:00 still runs into a Thursday off; Thursday's own
+  don't start, so they don't run into Friday either.
+- **Allowances:** one during a label doesn't count on a day off, and one for unscheduled time counts all day.
+- **Read only, and only if allowed.** Reading events takes macOS's full calendar access: its only other kind adds
+  events without seeing any. Chronos never adds, changes or deletes an event. It asks only when "Choose Calendar…"
+  is clicked, never at launch. Without access, whether never asked, refused or taken away later, it doesn't touch
+  EventKit, there are no days off, and labels work as before; Settings says so and links to Privacy settings.
+- **The recorder reads them,** since it holds the permission and the viewer holds none: one prompt, for "Chronos".
+  It reads the chosen calendar's all-day events from a year ago to a year from now (cancelled ones aside), and writes
+  them, the list of calendars to choose from, and whether it has access to `days-off.json` next to `schedule.json`,
+  only when something changed. It reads again when a calendar changes (once per burst, 2 seconds after the last),
+  when the schedule is saved, and when Settings' Schedule pane opens or the viewer comes back to the front, in case
+  access changed in System Settings. Nothing in between.
+- **Choosing:** a menu of every event calendar, grouped by account, or None. `schedule.json` keeps its EventKit ID
+  and title under `daysOffCalendar`, and the title finds it again if a sync from scratch changes its ID. A line under
+  it shows the last and next day off ("Last: Thanksgiving, Nov 26 – 27 · Next: Christmas Day, Dec 25").
+- **An all-day event's days** are local dates (`2026-11-26`), Gregorian whatever the locale's calendar: from the day
+  it starts to the day before it ends, or one day if it ends when it starts.
+- Public holiday calendars also list days most people work, such as Halloween; a calendar of your own lists only
+  yours.
+
 ### Allowances
 
 An allowance gives an app, a site or a Terminal program so much time a day, week or month, such as reddit.com for 30
@@ -552,6 +580,8 @@ terminal, against `build/chronos.sqlite` instead of the real database (`CHRONOS_
 
 - **Schedule:** overlaps (including past midnight and across Saturday night), windows on ordinary days, days off
   and clock-change days, and a report cut at each label's edges.
+- **Days off:** an all-day event's days however EventKit ends it, a day off with no labels, hours from the night
+  before, allowances on a day off, `days-off.json`, and schedule files from before them.
 - **Allowances:** sites with subdomains but not lookalikes, apps and programs, time only during a label or outside
   every label, when one runs out across windows, when to notify and remind, and old schedule files without them.
 - **Native messaging framing:** whole, partial and back-to-back messages, and a broken length.

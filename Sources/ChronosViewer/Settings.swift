@@ -79,12 +79,12 @@ import SwiftUI
     private let login = LoginStore()
     private let firefox = FirefoxCheckStore()
 
-    init(schedule: ScheduleStore) {
+    init(schedule: ScheduleStore, daysOff: DaysOffStore) {
         tabs.tabStyle = .toolbar
         for (title, symbol, view) in [
             ("General", "gearshape", AnyView(GeneralSettings(login: login, firefox: firefox))),
-            ("Schedule", "calendar", AnyView(ScheduleSettings(store: schedule))),
-            ("Allowances", "hourglass", AnyView(AllowanceSettings(store: schedule))),
+            ("Schedule", "calendar", AnyView(ScheduleSettings(store: schedule, daysOff: daysOff))),
+            ("Allowances", "hourglass", AnyView(AllowanceSettings(store: schedule, daysOff: daysOff))),
             ("About", "info.circle", AnyView(AboutView())),
         ] {
             let content = NSHostingController(rootView: view.frame(width: 560, height: 480))

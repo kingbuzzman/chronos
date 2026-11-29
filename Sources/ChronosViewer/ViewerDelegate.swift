@@ -6,8 +6,9 @@ import SwiftUI
 /// running.
 @MainActor final class ViewerDelegate: NSObject, NSApplicationDelegate {
     private let schedule = ScheduleStore()
-    private lazy var model = ReportModel(schedule: schedule)
-    private lazy var settings = SettingsWindow(schedule: schedule)
+    private let daysOff = DaysOffStore()
+    private lazy var model = ReportModel(schedule: schedule, daysOff: daysOff)
+    private lazy var settings = SettingsWindow(schedule: schedule, daysOff: daysOff)
     private var window: NSWindow?
     private var refreshing: Task<Void, Never>?
     /// The menu bar's "Settings…", while the viewer is running.
