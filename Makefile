@@ -102,4 +102,9 @@ clean:
 reset:
 	scripts/reset.sh "$(PREFIX)/Chronos.app"
 
-.PHONY: build run test format lint install clean reset
+# Only quits Chronos and resets its permissions, deleting nothing: for a permission System Settings shows as allowed
+# that Chronos says isn't, because it was given to a build signed with another certificate.
+reset-permissions:
+	scripts/reset.sh --permissions
+
+.PHONY: build run test format lint install clean reset reset-permissions

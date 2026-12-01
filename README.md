@@ -86,8 +86,8 @@ To have Chronos start every time you log in, turn on **Open Chronos at login** i
 
 Firefox needs a small companion extension before Chronos can see which site you're on. In Firefox, go to
 `about:debugging` → **This Firefox** → **Load Temporary Add-on**, and choose `build/chronos-ff-unsigned.xpi`. That's
-all: Chronos tells Firefox where to find it each time it starts. Until the extension is signed by Mozilla, Firefox forgets it when it quits, so you'll need to
-load it again after each restart.
+all: Chronos tells Firefox where to find it each time it starts. Until the extension is signed by Mozilla, Firefox
+forgets it when it quits, so you'll need to load it again after each restart.
 
 If Chronos stops getting sites from Firefox, the watch's menu shows a warning 2 minutes after Firefox comes to the
 front, and a notification says what's wrong after an hour. Turn the notifications off with **Don't Remind Me**, or in
@@ -113,6 +113,7 @@ Everything is in `~/Library/Application Support/Chronos/chronos.sqlite`. Delete 
 | `make install` | Copies the app to `~/Applications` |
 | `make clean` | Deletes everything the build made |
 | `make reset` | Back to before Chronos was installed, to try installing it afresh. Keeps everything it recorded |
+| `make reset-permissions` | Quits Chronos and clears its permissions, so it asks again. Deletes nothing (see [Signing](#local-signing)) |
 
 How Chronos works inside, and why, is in [DESIGN.md](DESIGN.md).
 
@@ -130,6 +131,11 @@ and Automation permissions across rebuilds. Create it once in Keychain Access:
 The first build asks whether codesign may use the key: enter your login password and choose Always Allow. Use another
 certificate with `CODESIGN_IDENTITY="Apple Development: …"`, or none with `CODESIGN_IDENTITY=`, which signs ad hoc:
 macOS then asks for both permissions again after every build. CI builds are signed ad hoc.
+
+macOS gives each permission to the certificate that signed the app, not to its name. After a build signed another
+way (a new certificate, or ad hoc), System Settings can show Chronos as allowed while Chronos warns that it isn't,
+and switching it off and on doesn't help. Run `make reset-permissions`, then open Chronos again and allow each
+permission when it asks.
 
 ## License
 
