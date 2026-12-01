@@ -20,13 +20,10 @@ SOURCES := Package.swift $(shell find Sources -type f)
 # Drawn by IconMaker from Sources/ChronosCore/Logo.swift, the same code that draws the menu bar icon.
 ICON := $(BUILD)/AppIcon.icns
 RESOURCES := $(wildcard Resources/*)
-# chronos-ff, the Firefox extension, and what Firefox needs to find its helper inside the app. Firefox only looks for
-# helpers in FF_HOSTS, outside the project: make ff-register writes the one file there, pointing at a Chronos.app.
+# chronos-ff, the Firefox extension. Chronos itself tells Firefox where its helper is, each time it starts.
 FF := chronos-ff
 FF_SOURCES := $(FF)/manifest.json $(FF)/domain.js $(FF)/background.js $(FF)/popup.html $(FF)/popup.js
 FF_XPI := $(BUILD)/chronos-ff-unsigned.xpi
-FF_HOSTS := $(HOME)/Library/Application Support/Mozilla/NativeMessagingHosts
-FF_REGISTRATION := com.kingbuzzman.chronos.json
 # Every build goes through it: a single warning, from any tool, fails the build.
 STRICT := scripts/no-warnings.sh
 # Runs the tests under a pseudo-terminal, so their progress is printed as it happens.
@@ -75,16 +72,6 @@ $(FF_XPI): $(FF_SOURCES) VERSION
 	cp $(FF)/domain.js $(FF)/background.js $(FF)/popup.html $(FF)/popup.js $(BUILD)/ff/
 	cd $(BUILD)/ff && zip -q -X -r ../chronos-ff-unsigned.xpi manifest.json domain.js background.js popup.html popup.js
 
-# Tells Firefox where chronos-ff's helper is: this build's Chronos.app, or another with
-# make ff-register CHRONOS_APP=~/Applications/Chronos.app. Writes the one file outside the project, in FF_HOSTS.
-CHRONOS_APP ?= $(CURDIR)/$(APP)
-ff-register: $(APP)
-	mkdir -p $(BUILD)/ff
-	sed 's|HELPER_PATH|$(abspath $(CHRONOS_APP))/Contents/Helpers/chronos-ff-host|' Resources/firefox-native-host.json \
-		> $(BUILD)/ff/$(FF_REGISTRATION)
-	mkdir -p "$(FF_HOSTS)"
-	cp $(BUILD)/ff/$(FF_REGISTRATION) "$(FF_HOSTS)/$(FF_REGISTRATION)"
-
 # Runs Chronos from the build folder, against a database in it rather than the real one. Through open, so Chronos asks
 # for its permissions itself: started from a terminal, macOS would ask on the terminal's behalf.
 run: $(APP)
@@ -110,4 +97,4 @@ install: $(APP) $(FF_XPI)
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all run test format lint install clean ff-register
+.PHONY: all run test format lint install clean

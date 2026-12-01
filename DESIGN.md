@@ -123,8 +123,8 @@ recorder ◀── "github.com" ─────── chronos-ff-host ◀── 
   - Without asks, as with Firefox never in front, nothing is scheduled.
 - **Which link is broken** comes from the check below, run when a window finds no domain. An answer to its own
   question means the trouble has passed, so nothing is said. With Firefox closed by then, there's nothing left to
-  ask, and the notice says only that no site came. Without `make ff-register`, Firefox was never set up, so nothing
-  is checked or said.
+  ask, and the notice says only that no site came. Until chronos-ff has reported a domain once
+  (`firefoxExtensionSeen` in the recorder's defaults), it was never installed, so nothing is checked or said.
 - **Settings → Firefox** turns the notifications on and off, and its **Check Now** runs the check and shows each link's
   result. The setting is `firefoxReminders` in the recorder's defaults (`com.kingbuzzman.chronos`), which the viewer
   reaches by name, since both change it.
@@ -146,11 +146,15 @@ recorder ◀── "github.com" ─────── chronos-ff-host ◀── 
   `log stream --predicate 'subsystem == "com.kingbuzzman.chronos"' --level debug`. The helper logs as `ff-host`, the
   recorder's side as `firefox`. The extension logs to its console (about:debugging → This Firefox → Inspect).
 
-**Installing:** `make ff-register` writes Firefox's registration file, the one file outside the project, to
-`~/Library/Application Support/Mozilla/NativeMessagingHosts/com.kingbuzzman.chronos.json`. It points at this build's
-`Chronos.app`, or another with `CHRONOS_APP=…`. Regular Firefox only keeps extensions Mozilla has signed, so until
-chronos-ff is, load `build/chronos-ff.xpi` (or `chronos-ff/manifest.json`) in about:debugging → This Firefox → Load
-Temporary Add-on. It stays loaded until Firefox quits.
+**Installing:** Firefox only starts a helper named in its registration file,
+`~/Library/Application Support/Mozilla/NativeMessagingHosts/com.kingbuzzman.chronos.json`, and an extension can't
+write it, so Chronos does. The recorder writes it at launch if Firefox is installed, and every check (the recorder's
+and Settings') rewrites it first if it's missing, broken or points elsewhere. It points at the helper inside the
+running `Chronos.app`, so whichever copy ran last wins, and moving the app fixes itself at the next launch. It's left
+alone when already right, and never written outside a bundle (`swift run`). Firefox reads it each time chronos-ff
+connects, so a new one is picked up within the extension's 30-second retry. Regular Firefox only keeps extensions
+Mozilla has signed, so until chronos-ff is, load `build/chronos-ff-unsigned.xpi` (or `chronos-ff/manifest.json`) in
+about:debugging → This Firefox → Load Temporary Add-on. It stays loaded until Firefox quits.
 
 ### Terminal
 
@@ -566,7 +570,8 @@ terminal, against `build/chronos.sqlite` instead of the real database (`CHRONOS_
 - **Allowances:** sites with subdomains but not lookalikes, apps and programs, time only during a label or outside
   every label, when one runs out across windows, when to notify and remind, and old schedule files without them.
 - **Native messaging framing:** whole, partial and back-to-back messages, and a broken length.
-- **Firefox check:** each way the registration file can be wrong, and which broken link is reported first.
+- **Firefox check:** each way the registration file can be wrong, writing it and leaving a right one alone, and which
+  broken link is reported first.
 - **chronos-ff's `domainOf`** (`node --test chronos-ff/*.test.js`, part of `make test`): only the domain, never a path, query
   or password.
 

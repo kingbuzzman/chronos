@@ -1,7 +1,7 @@
 package import Foundation
 
-/// The file that tells Firefox where chronos-ff's host is, and whether what it says can work. `make ff-register` writes
-/// it.
+/// The file that tells Firefox where chronos-ff's host is, and whether what it says can work. Chronos writes it itself
+/// (`repair`): an extension can't, and Firefox reads it each time chronos-ff connects.
 package enum FirefoxRegistration: Equatable, Sendable {
     /// Firefox can start the host at this path.
     case ok(helper: String)
@@ -39,6 +39,50 @@ package enum FirefoxRegistration: Equatable, Sendable {
         guard files.isExecutableFile(atPath: helper) else { return .helperMissing(helper) }
         return .ok(helper: helper)
     }
+
+    /// The host inside the running Chronos.app, from the recorder or the viewer nested in it; nil outside a bundle, as
+    /// with `swift run`.
+    package static var bundledHelper: String? {
+        let bundle = Bundle.main
+        let helpers: URL
+        switch bundle.bundleIdentifier {
+        case BundleID.recorder: helpers = bundle.bundleURL.appendingPathComponent("Contents/Helpers")
+        case BundleID.viewer: helpers = bundle.bundleURL.deletingLastPathComponent()
+        default: return nil
+        }
+        let helper = helpers.appendingPathComponent("chronos-ff-host").path
+        return FileManager.default.isExecutableFile(atPath: helper) ? helper : nil
+    }
+
+    /// Points Firefox at the running Chronos.app's host, unless it already does. Whichever copy of Chronos ran last
+    /// wins, so moving the app, or running another build, fixes itself. Returns whether it wrote the file.
+    @discardableResult package static func repair() throws -> Bool {
+        guard let helper = bundledHelper else { return false }
+        return try register(helper: helper)
+    }
+
+    /// Writes the file at `path` to point Firefox at `helper`, unless it already does. Returns whether it wrote it.
+    @discardableResult package static func register(helper: String, at path: String = path) throws -> Bool {
+        guard check(at: path) != .ok(helper: helper) else { return false }
+        let registration: [String: Any] = [
+            "name": FirefoxChannel.host,
+            "description": "Chronos: relays the domain of Firefox's tab in front to the Chronos recorder",
+            "path": helper,
+            "type": "stdio",
+            "allowed_extensions": [FirefoxChannel.extensionID],
+        ]
+        let data = try JSONSerialization.data(
+            withJSONObject: registration,
+            options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        )
+        let url = URL(fileURLWithPath: path)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try data.write(to: url, options: .atomic)
+        return true
+    }
 }
 
 /// Whether the recorder sends a notification when Firefox's sites stop arriving. The recorder turns it off from the
@@ -56,6 +100,13 @@ package enum FirefoxReminders {
     package static var on: Bool {
         get { defaults.object(forKey: key) as? Bool ?? true }
         set { defaults.set(newValue, forKey: key) }
+    }
+
+    /// chronos-ff has reported a domain at least once, so it was installed. Until then nothing is said about it: having
+    /// Firefox doesn't mean wanting its sites in Chronos.
+    package static var extensionSeen: Bool {
+        get { defaults.bool(forKey: "firefoxExtensionSeen") }
+        set { defaults.set(newValue, forKey: "firefoxExtensionSeen") }
     }
 }
 
@@ -96,10 +147,12 @@ package struct FirefoxHealth: Equatable, Sendable {
         self.rejected = rejected
     }
 
-    /// Reads the registration and, with Firefox running, pings the host and asks the extension for its domain (without
-    /// the recorder forgetting the one it has), giving both up to `timeout` to answer. Asking separately from pinging
-    /// lets an older host, which doesn't know pings, still prove the extension works.
+    /// Repairs and reads the registration and, with Firefox running, pings the host and asks the extension for its domain
+    /// (without the recorder forgetting the one it has), giving both up to `timeout` to answer. Asking separately from
+    /// pinging lets an older host, which doesn't know pings, still prove the extension works.
     @MainActor package static func check(firefoxRunning: Bool, timeout: Duration = .seconds(5)) async -> FirefoxHealth {
+        // If it can't be written, reading it says why.
+        _ = try? FirefoxRegistration.repair()
         var health = FirefoxHealth(firefoxRunning: firefoxRunning, registration: FirefoxRegistration.check())
         guard firefoxRunning else { return health }
         let answers = Answers()
@@ -135,15 +188,22 @@ package struct FirefoxHealth: Equatable, Sendable {
         }
     }
 
+    /// Why Chronos can fail to fix the registration itself.
+    private static let cantRegister =
+        "Open Chronos.app rather than a build run from Terminal, and check you can write to "
+        + "~/Library/Application Support/Mozilla."
+
     /// What's wrong and what to do about it, for a notification.
     package static func describe(_ problem: Problem) -> String {
         switch problem {
         case .notRegistered:
-            "Firefox doesn't know where Chronos's helper is. Run make ff-register."
+            "Firefox doesn't know where Chronos's helper is, and Chronos couldn't tell it. " + cantRegister
         case .registrationBroken(let why):
-            "Firefox's registration of Chronos's helper won't work: \(why). Run make ff-register again."
+            "Firefox's registration of Chronos's helper won't work: \(why), and Chronos couldn't replace it. "
+                + cantRegister
         case .helperMissing(let path):
-            "Firefox is registered to start a helper that isn't there: \(path). Run make ff-register again."
+            "Firefox is registered to start a helper that isn't there: \(path), and Chronos couldn't replace it. "
+                + cantRegister
         case .notConnected:
             "chronos-ff isn't connected. Check it's installed and enabled in Firefox: a temporary add-on is gone "
                 + "after Firefox restarts."

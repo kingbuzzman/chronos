@@ -57,6 +57,30 @@ struct FirefoxRegistrationTests {
 
         #expect(FirefoxRegistration.check(at: path) == .invalid("it doesn't allow chronos-ff@kingbuzzman"))
     }
+
+    @Test func registeringWritesAFileFirefoxCanUse() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ff-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let path = folder.appendingPathComponent("NativeMessagingHosts/com.kingbuzzman.chronos.json").path
+
+        #expect(try FirefoxRegistration.register(helper: "/bin/sh", at: path))
+        #expect(FirefoxRegistration.check(at: path) == .ok(helper: "/bin/sh"))
+    }
+
+    @Test func registeringAgainLeavesARightFileAlone() throws {
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        try write(registration(path: "/bin/sh"))
+
+        #expect(try !FirefoxRegistration.register(helper: "/bin/sh", at: path))
+    }
+
+    @Test func registeringReplacesAFileForAnotherCopy() throws {
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        try write(registration(path: "/nowhere/Chronos.app/Contents/Helpers/chronos-ff-host"))
+
+        #expect(try FirefoxRegistration.register(helper: "/bin/sh", at: path))
+        #expect(FirefoxRegistration.check(at: path) == .ok(helper: "/bin/sh"))
+    }
 }
 
 struct FirefoxHealthTests {
@@ -150,6 +174,11 @@ struct FirefoxHealthTests {
         )
 
         #expect(health.problem == nil)
-        #expect(health.lines.first == "✗ Firefox doesn't know where Chronos's helper is. Run make ff-register.")
+        #expect(
+            health.lines.first?.hasPrefix(
+                "✗ Firefox doesn't know where Chronos's helper is, and Chronos couldn't tell it."
+            )
+                == true
+        )
     }
 }

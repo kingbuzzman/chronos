@@ -44,6 +44,17 @@ private let log = Logger(subsystem: BundleID.recorder, category: "firefox")
                 intentIdentifiers: []
             )
         ])
+        if Self.firefoxIsInstalled { register() }
+    }
+
+    /// Points Firefox at this Chronos.app's helper, so chronos-ff works without any setup.
+    private func register() {
+        do {
+            guard try FirefoxRegistration.repair() else { return }
+            log.notice("Registered chronos-ff's helper with Firefox at \(FirefoxRegistration.path, privacy: .public)")
+        } catch {
+            log.error("Couldn't register chronos-ff's helper with Firefox: \(error, privacy: .public)")
+        }
     }
 
     private func asked() {
@@ -63,8 +74,8 @@ private let log = Logger(subsystem: BundleID.recorder, category: "firefox")
     /// Whether a domain came since the window opened; if not, what's wrong, found by checking every link now.
     private func look(since: Date, notify: Bool) async {
         if let last = link.lastReport, last >= since { return }
-        // Never set up for Firefox (no make ff-register): nothing to check, and nothing to nag about.
-        guard FirefoxRegistration.check() != .missing else { return }
+        // chronos-ff never installed: nothing to check, and nothing to nag about.
+        guard FirefoxReminders.extensionSeen else { return }
         let health = await FirefoxHealth.check(firefoxRunning: Self.firefoxIsRunning)
         // Answering now means whatever kept it quiet has passed.
         guard let problem = health.problem ?? (health.firefoxRunning ? nil : .quiet) else { return }
@@ -77,6 +88,10 @@ private let log = Logger(subsystem: BundleID.recorder, category: "firefox")
             return
         }
         send(problem)
+    }
+
+    private static var firefoxIsInstalled: Bool {
+        FirefoxChannel.bundleIDs.contains { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
     }
 
     private static var firefoxIsRunning: Bool {

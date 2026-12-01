@@ -16,13 +16,13 @@ function ago(ms) {
 
 function hint(status) {
   if (status.state === "down" && /no such native application/i.test(status.error)) {
-    return "Firefox can't find Chronos's helper. Run make ff-register in the Chronos folder, then try again.";
+    return "Firefox can't find Chronos's helper. Open Chronos: it tells Firefox where its helper is each time it starts.";
   }
   if (status.state === "down") {
-    return "Chronos's helper stopped or couldn't start. Check Chronos.app is still where make ff-register pointed, then try again.";
+    return "Chronos's helper stopped or couldn't start. If you moved Chronos.app, open it again so it tells Firefox where it is now.";
   }
   if (status.state === "connecting") {
-    return "Waiting for Chronos's helper. If this doesn't change, it may be older than this extension: run make ff-register again.";
+    return "Waiting for Chronos's helper. If this doesn't change, it may be older than this extension: update Chronos and open it again.";
   }
   if (status.asked === null) {
     return "Connected, but Chronos hasn't asked for a site yet. Is Chronos running? It asks each time Firefox comes to the front.";

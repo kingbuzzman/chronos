@@ -9,6 +9,8 @@ Each release's notes on GitHub come from its section here (see `.github/workflow
   **Don't Remind Me** in the notification, or the new **Settings → Firefox**, turns the notifications off.
 - The Firefox check moved from Settings → General to the new **Settings → Firefox**, as **Check Now**. The menu's
   warning opens it.
+- No more `make ff-register`: Chronos tells Firefox where its helper is each time it starts, and again whenever it
+  checks, so moving Chronos.app no longer breaks Firefox. Only the extension needs installing.
 
 ## 0.3.0
 

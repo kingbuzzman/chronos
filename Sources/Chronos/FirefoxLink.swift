@@ -49,6 +49,7 @@ private let log = Logger(subsystem: BundleID.recorder, category: "firefox")
         log.debug("chronos-ff reported \(domain, privacy: .private)")
         self.domain = domain
         lastReport = Date()
+        if !FirefoxReminders.extensionSeen { FirefoxReminders.extensionSeen = true }
         onReport()
     }
 }

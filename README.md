@@ -84,14 +84,9 @@ To have Chronos start every time you log in, turn on **Open Chronos at login** i
 
 ### Using Firefox?
 
-Firefox needs a small companion extension before Chronos can see which site you're on:
-
-```sh
-make ff-register    # tells Firefox where to find Chronos
-```
-
-Then in Firefox, go to `about:debugging` → **This Firefox** → **Load Temporary Add-on**, and choose
-`build/chronos-ff.xpi`. Until the extension is signed by Mozilla, Firefox forgets it when it quits, so you'll need to
+Firefox needs a small companion extension before Chronos can see which site you're on. In Firefox, go to
+`about:debugging` → **This Firefox** → **Load Temporary Add-on**, and choose `build/chronos-ff-unsigned.xpi`. That's
+all: Chronos tells Firefox where to find it each time it starts. Until the extension is signed by Mozilla, Firefox forgets it when it quits, so you'll need to
 load it again after each restart.
 
 If Chronos stops getting sites from Firefox, the watch's menu shows a warning 2 minutes after Firefox comes to the
