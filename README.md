@@ -94,8 +94,9 @@ Then in Firefox, go to `about:debugging` → **This Firefox** → **Load Tempora
 `build/chronos-ff.xpi`. Until the extension is signed by Mozilla, Firefox forgets it when it quits, so you'll need to
 load it again after each restart.
 
-If Chronos stops getting sites from Firefox, it checks once an hour while Firefox is open and sends a notification
-saying what's wrong. To check right away, click the watch and choose **Check Firefox Connection…**. The extension's
+If Chronos stops getting sites from Firefox, the watch's menu shows a warning 2 minutes after Firefox comes to the
+front, and a notification says what's wrong after an hour. Turn the notifications off with **Don't Remind Me**, or in
+**Settings → Firefox**, where **Check Now** checks right away, step by step. The extension's
 toolbar button shows a red **!** while it can't reach Chronos; click it to see why.
 
 ### Stop it

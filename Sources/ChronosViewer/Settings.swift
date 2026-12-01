@@ -70,20 +70,19 @@ import SwiftUI
 
 /// The Settings window, one tab per pane, in the toolbar like other Mac apps' settings.
 @MainActor final class SettingsWindow {
-    enum Pane: Int {
-        case schedule, allowances, about
-    }
-
     private let window: NSWindow
     private let tabs = NSTabViewController()
 
     init(schedule: ScheduleStore) {
         tabs.tabStyle = .toolbar
-        for (title, symbol, view) in [
-            ("Schedule", "calendar", AnyView(ScheduleSettings(store: schedule))),
-            ("Allowances", "hourglass", AnyView(AllowanceSettings(store: schedule))),
-            ("About", "info.circle", AnyView(AboutView())),
-        ] {
+        for pane in SettingsPane.allCases {
+            let (title, symbol, view) =
+                switch pane {
+                case .schedule: ("Schedule", "calendar", AnyView(ScheduleSettings(store: schedule)))
+                case .allowances: ("Allowances", "hourglass", AnyView(AllowanceSettings(store: schedule)))
+                case .firefox: ("Firefox", "globe", AnyView(FirefoxSettings()))
+                case .about: ("About", "info.circle", AnyView(AboutView()))
+                }
             let content = NSHostingController(rootView: view.frame(width: 560, height: 480))
             // The window takes each pane's size, and its title from the pane on screen.
             content.preferredContentSize = NSSize(width: 560, height: 480)
@@ -100,8 +99,8 @@ import SwiftUI
         window.center()
     }
 
-    func show(_ pane: Pane) {
-        tabs.selectedTabViewItemIndex = pane.rawValue
+    func show(_ pane: SettingsPane) {
+        tabs.selectedTabViewItemIndex = SettingsPane.allCases.firstIndex(of: pane) ?? 0
         window.makeKeyAndOrderFront(nil)
         // Asked for from the menu bar, the viewer may be behind other apps.
         NSApp.activate()

@@ -34,11 +34,16 @@ import SwiftUI
             forName: ViewerChannel.showSettings,
             object: nil,
             queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.showSettings() }
+        ) { [weak self] note in
+            let pane = (note.userInfo?["pane"] as? String).flatMap(SettingsPane.init) ?? .schedule
+            MainActor.assumeIsolated { self?.settings.show(pane) }
         }
-        // Started by the menu bar's "Settings…".
-        if CommandLine.arguments.contains(ViewerChannel.settingsArgument) { showSettings() }
+        // Started by the menu bar's "Settings…", maybe followed by a pane's name.
+        let arguments = CommandLine.arguments
+        if let index = arguments.firstIndex(of: ViewerChannel.settingsArgument) {
+            let pane = arguments.dropFirst(index + 1).first.flatMap(SettingsPane.init) ?? .schedule
+            settings.show(pane)
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

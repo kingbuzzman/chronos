@@ -47,16 +47,16 @@ import ChronosCore
         if allowances.hasAllowances, allowances.notificationsDenied {
             menu.addItem(info("⚠︎ Notifications not allowed: you won't hear when an allowance runs out"))
         }
+        // Unlike the warnings above, this one opens what explains it: Settings' Firefox pane.
         if let problem = firefox.problem {
-            menu.addItem(info("⚠︎ Firefox's sites aren't reaching Chronos", hover: FirefoxHealth.describe(problem)))
+            let warning = action("⚠︎ Firefox's sites aren't reaching Chronos…", #selector(openFirefoxSettings))
+            warning.toolTip = FirefoxHealth.describe(problem)
+            menu.addItem(warning)
         }
         // Noticed next time, if turned off in System Settings since.
         allowances.refreshPermission()
         menu.addItem(.separator())
         menu.addItem(action("Open Viewer", #selector(openViewer)))
-        if FirefoxCheck.firefoxIsInstalled {
-            menu.addItem(action("Check Firefox Connection…", #selector(checkFirefox)))
-        }
         menu.addItem(.separator())
         let settings = action("Settings…", #selector(openSettings), key: ",")
         // macOS 27 can add its own icon to an item named like this one.
@@ -65,52 +65,16 @@ import ChronosCore
         menu.addItem(action("Quit", #selector(quit), key: "q"))
     }
 
-    /// Opens the viewer, or brings its window forward if it's already open.
     @objc private func openViewer() {
-        launchViewer()
+        Viewer.open()
     }
 
-    /// Opens the viewer's Settings: asks a running viewer, or starts one that opens them.
     @objc private func openSettings() {
-        guard !NSRunningApplication.runningApplications(withBundleIdentifier: BundleID.viewer).isEmpty else {
-            launchViewer(arguments: [ViewerChannel.settingsArgument])
-            return
-        }
-        NSApp.yieldActivation(toApplicationWithBundleIdentifier: BundleID.viewer)
-        DistributedNotificationCenter.default().postNotificationName(
-            ViewerChannel.showSettings,
-            object: nil,
-            userInfo: nil,
-            deliverImmediately: true
-        )
+        Viewer.showSettings()
     }
 
-    /// Checks every link from chronos-ff to Chronos now, and shows how each one did.
-    @objc private func checkFirefox() {
-        Task {
-            let health = await firefox.check()
-            let alert = NSAlert()
-            alert.messageText =
-                health.problem == nil
-                ? "Firefox's sites are reaching Chronos" : "Firefox's sites aren't reaching Chronos"
-            alert.informativeText = health.lines(now: Int(Date().timeIntervalSince1970)).joined(separator: "\n")
-            // A background app's alert would open behind the app in front.
-            NSApp.activate()
-            alert.runModal()
-        }
-    }
-
-    private func launchViewer(arguments: [String] = []) {
-        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Chronos.app")
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.arguments = arguments
-        // Apps opened this way don't inherit the environment, so pass on a database other than the real one.
-        if let database = ProcessInfo.processInfo.environment["CHRONOS_DATABASE"] {
-            configuration.environment = ["CHRONOS_DATABASE": database]
-        }
-        // Since macOS 14, an app only comes to the front if the app in front agrees.
-        NSApp.yieldActivation(toApplicationWithBundleIdentifier: BundleID.viewer)
-        NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+    @objc private func openFirefoxSettings() {
+        Viewer.showSettings(.firefox)
     }
 
     @objc private func quit() {

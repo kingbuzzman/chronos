@@ -112,17 +112,23 @@ struct FirefoxHealthTests {
             firefoxRunning: true,
             registration: registered,
             helperAnswered: true,
-            lastReport: 1_000
+            rejected: 2
         )
 
         #expect(
-            health.lines(now: 1_000 + 720) == [
+            health.lines == [
                 "✓ Registered with Firefox: /Applications/Chronos.app/Contents/Helpers/chronos-ff-host",
                 "✓ chronos-ff is connected: its helper answered",
                 "✗ chronos-ff didn't answer",
-                "Last site from chronos-ff: 12m ago",
+                "⚠︎ The helper threw away 2 messages from chronos-ff",
             ]
         )
+    }
+
+    @Test func withFirefoxClosedTheLinesSayThereIsNothingToAsk() {
+        let health = FirefoxHealth(firefoxRunning: false, registration: registered)
+
+        #expect(health.lines.last == "– Firefox isn't running, so chronos-ff can't be asked. Open it and check again.")
     }
 
     @Test func linesShowABrokenRegistrationEvenWhileDomainsArrive() {
@@ -134,6 +140,6 @@ struct FirefoxHealthTests {
         )
 
         #expect(health.problem == nil)
-        #expect(health.lines(now: 0).first == "✗ Firefox doesn't know where Chronos's helper is. Run make ff-register.")
+        #expect(health.lines.first == "✗ Firefox doesn't know where Chronos's helper is. Run make ff-register.")
     }
 }

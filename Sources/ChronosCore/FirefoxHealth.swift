@@ -1,4 +1,4 @@
-import Foundation
+package import Foundation
 
 /// The file that tells Firefox where chronos-ff's host is, and whether what it says can work. `make ff-register` writes
 /// it.
@@ -41,6 +41,24 @@ package enum FirefoxRegistration: Equatable, Sendable {
     }
 }
 
+/// Whether the recorder sends a notification when Firefox's sites stop arriving. The recorder turns it off from the
+/// notification's "Don't Remind Me", and Settings turns it on and off, so it's kept in the recorder's defaults, which the
+/// viewer reaches by name.
+package enum FirefoxReminders {
+    package static let key = "firefoxReminders"
+
+    package static var defaults: UserDefaults {
+        // A suite named after the app's own bundle ID doesn't work.
+        Bundle.main.bundleIdentifier == BundleID.recorder
+            ? .standard : UserDefaults(suiteName: BundleID.recorder) ?? .standard
+    }
+
+    package static var on: Bool {
+        get { defaults.object(forKey: key) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: key) }
+    }
+}
+
 /// What a check of the way from chronos-ff to the recorder found: each link, and the first one broken, if any.
 package struct FirefoxHealth: Equatable, Sendable {
     package enum Problem: Equatable, Sendable {
@@ -51,6 +69,8 @@ package struct FirefoxHealth: Equatable, Sendable {
         case notConnected
         /// The host is running, so the extension is connected, but no domain came back.
         case notAnswering(rejected: Int)
+        /// No domain came while Firefox was in front, and Firefox has since closed, so there's nothing left to ask.
+        case quiet
     }
 
     package var firefoxRunning: Bool
@@ -61,23 +81,40 @@ package struct FirefoxHealth: Equatable, Sendable {
     package var extensionAnswered: Bool
     /// Messages from the extension the host threw away as not a domain, since it started.
     package var rejected: Int
-    /// When the recorder last got a domain from the extension, in unix seconds; nil if never since it started.
-    package var lastReport: Int?
 
     package init(
         firefoxRunning: Bool,
         registration: FirefoxRegistration,
         helperAnswered: Bool = false,
         extensionAnswered: Bool = false,
-        rejected: Int = 0,
-        lastReport: Int? = nil
+        rejected: Int = 0
     ) {
         self.firefoxRunning = firefoxRunning
         self.registration = registration
         self.helperAnswered = helperAnswered
         self.extensionAnswered = extensionAnswered
         self.rejected = rejected
-        self.lastReport = lastReport
+    }
+
+    /// Reads the registration and, with Firefox running, pings the host and asks the extension for its domain (without
+    /// the recorder forgetting the one it has), giving both up to `timeout` to answer. Asking separately from pinging
+    /// lets an older host, which doesn't know pings, still prove the extension works.
+    @MainActor package static func check(firefoxRunning: Bool, timeout: Duration = .seconds(5)) async -> FirefoxHealth {
+        var health = FirefoxHealth(firefoxRunning: firefoxRunning, registration: FirefoxRegistration.check())
+        guard firefoxRunning else { return health }
+        let answers = Answers()
+        defer { answers.stop() }
+        let center = DistributedNotificationCenter.default()
+        center.postNotificationName(FirefoxChannel.ping, object: nil, userInfo: nil, deliverImmediately: true)
+        center.postNotificationName(FirefoxChannel.ask, object: nil, userInfo: nil, deliverImmediately: true)
+        let deadline = ContinuousClock.now + timeout
+        while !(answers.rejected != nil && answers.domain) && ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        health.helperAnswered = answers.rejected != nil
+        health.extensionAnswered = answers.domain
+        health.rejected = answers.rejected ?? 0
+        return health
     }
 
     /// Nil while domains arrive, whatever else looks off: the extension answering is the proof that matters. With
@@ -114,11 +151,14 @@ package struct FirefoxHealth: Equatable, Sendable {
             "chronos-ff is connected but didn't say which site you're on"
                 + (rejected > 0 ? ", and the helper threw away \(rejected) of its messages" : "")
                 + ". Its toolbar button shows what it last sent."
+        case .quiet:
+            "chronos-ff didn't say which site you were on while Firefox was in front. Check in Chronos's Settings, "
+                + "with Firefox open, to find out why."
         }
     }
 
-    /// One line per link, for the menu's "Check Firefox Connection…".
-    package func lines(now: Int) -> [String] {
+    /// One line per link, for Settings' check.
+    package var lines: [String] {
         var lines: [String] = []
         if case .ok(let helper) = registration {
             lines.append("✓ Registered with Firefox: \(helper)")
@@ -138,11 +178,35 @@ package struct FirefoxHealth: Equatable, Sendable {
             extensionAnswered ? "✓ chronos-ff answered with the site in front" : "✗ chronos-ff didn't answer"
         )
         if rejected > 0 { lines.append("⚠︎ The helper threw away \(rejected) messages from chronos-ff") }
-        if let lastReport {
-            lines.append("Last site from chronos-ff: \(formatDuration(max(now - lastReport, 0))) ago")
-        } else {
-            lines.append("No site from chronos-ff since Chronos started")
-        }
         return lines
+    }
+}
+
+/// What came back while `FirefoxHealth.check` waits.
+@MainActor private final class Answers {
+    /// The host's count of thrown-away messages, once it has answered the ping.
+    var rejected: Int?
+    /// The extension reported a domain.
+    var domain = false
+    private var observers: [any NSObjectProtocol] = []
+
+    init() {
+        let center = DistributedNotificationCenter.default()
+        observers.append(
+            center.addObserver(forName: FirefoxChannel.pong, object: nil, queue: .main) { [weak self] note in
+                let rejected = note.userInfo?["rejected"] as? Int ?? 0
+                MainActor.assumeIsolated { self?.rejected = rejected }
+            }
+        )
+        observers.append(
+            center.addObserver(forName: FirefoxChannel.domainReported, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.domain = true }
+            }
+        )
+    }
+
+    func stop() {
+        for observer in observers { DistributedNotificationCenter.default().removeObserver(observer) }
+        observers = []
     }
 }

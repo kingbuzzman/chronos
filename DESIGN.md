@@ -7,8 +7,8 @@ lives in the menu bar, stays dormant between focus changes, and keeps everything
 
 - **Dormant.** No polling and no timers in the steady state. Chronos wakes only when macOS tells it focus or session
   state changed, writes, and goes back to sleep. The exceptions are one-shot: the one-second settle, and, while
-  something with an allowance is in front, a wake-up for the moment it runs out. The one steady timer is the hourly
-  check that chronos-ff still answers, and only while Firefox is running.
+  something with an allowance is in front, a wake-up for the moment it runs out, and, after Firefox comes to the
+  front, the 2-minute and 1-hour checks that chronos-ff answered.
 - **Local.** One SQLite file on disk. Nothing leaves the Mac.
 - **Never lose data.** The schema is versioned, and migrations back up the old file before touching it.
 - **Never invent time.** When the true end of a slot is unknown, record less time, not more.
@@ -110,10 +110,21 @@ recorder ◀── "github.com" ─────── chronos-ff-host ◀── 
 
 **Checking it works:** a broken link anywhere above is otherwise silent: Firefox's time just becomes "Not identified".
 
-- **Once an hour while Firefox is running** (first 2 minutes after it starts), the recorder checks every link. If
-  Firefox's sites aren't arriving, it sends a notification saying which link is broken and what to do, replacing the
-  last one, and the menu shows a warning line until a check passes. With Firefox closed, nothing is scheduled.
-- **"Check Firefox Connection…"** in the menu runs the same check at once and shows each link's result.
+- **A window per ask.** Each time the recorder asks the extension (Firefox came to the front, or recording started or
+  resumed with it there), it opens a window, unless one is open already. The question is whether any domain arrives
+  before the window closes, from that answer or any later report.
+  - **After 2 minutes,** with none yet, the menu shows a warning line, which opens Settings' Firefox pane.
+  - **After an hour,** with still none, a notification says which link is broken and what to do, replacing the last
+    one. Its **Don't Remind Me** turns these notifications off, and clicking it opens Settings' Firefox pane. The menu
+    warning stays either way.
+  - The window then closes, and the next ask opens another. A domain clears the warning as soon as it arrives.
+  - Without asks, as with Firefox never in front, nothing is scheduled.
+- **Which link is broken** comes from the check below, run when a window finds no domain. An answer to its own
+  question means the trouble has passed, so nothing is said. With Firefox closed by then, there's nothing left to
+  ask, and the notice says only that no site came.
+- **Settings → Firefox** turns the notifications on and off, and its **Check Now** runs the check and shows each link's
+  result. The setting is `firefoxReminders` in the recorder's defaults (`com.kingbuzzman.chronos`), which the viewer
+  reaches by name, since both change it.
 - **The check:**
   1. Reads Firefox's registration file: it must exist, be for `com.kingbuzzman.chronos` and `chronos-ff@kingbuzzman`,
      and point at a helper that can run.
@@ -122,6 +133,8 @@ recorder ◀── "github.com" ─────── chronos-ff-host ◀── 
      connected.
   3. Asks the extension for its domain, without forgetting the last one. An answer within 5 seconds passes the check
      whatever else looks off, so an older helper that doesn't know pings still passes.
+
+  The viewer runs it as well as the recorder: it's all distributed notifications and a file.
 - **The helper says hello** to the extension when it starts, so the extension knows Firefox could start it.
 - **The extension's toolbar button** shows a red "!" while its channel is down. Its popup shows the channel's state,
   Firefox's error when it closed (such as "No such native application"), when Chronos last asked, the domain last
@@ -166,8 +179,8 @@ Storing titles or other metadata can be revisited later as a migration.
 
 ## Events
 
-Everything is driven by notifications. The only timers are the one-second blip check below, and the hourly Firefox
-check while Firefox is running.
+Everything is driven by notifications. The only timers are the one-second blip check below, and the Firefox checks
+after Firefox comes to the front.
 
 | Event | Source | Action |
 |---|---|---|
@@ -310,10 +323,9 @@ Clicking the icon shows a menu:
 Today: 6h 42m                 (not clickable)
 Top: Google Chrome — 2h 10m   (not clickable)
 Accessibility not granted     (not clickable; shown only while a permission is missing, Notifications too)
-Firefox's sites aren't …      (not clickable; shown only while the last Firefox check failed)
+Firefox's sites aren't …      (shown only while no site came from Firefox; opens Settings' Firefox pane)
 ───────────────
 Open Viewer
-Check Firefox Connection…     (shown only if Firefox is installed)
 ───────────────
 Settings…                     (⌘,)
 Quit
@@ -408,8 +420,9 @@ minutes a day during Work. Going over brings a notification, and that's all.
 
 ### Settings and About
 
-Settings (⌘, or the app menu in the viewer, or "Settings…" in the menu bar) has three panes. **Schedule** edits the
-labels above, and **Allowances** the allowances. **About** (also "About Chronos") shows the version from the bundle ("Development build" outside one),
+Settings (⌘, or the app menu in the viewer, or "Settings…" in the menu bar) has four panes. **Schedule** edits the
+labels above, and **Allowances** the allowances. **Firefox** turns its notifications on and off and checks the way
+from chronos-ff (see [Firefox: chronos-ff](#firefox-chronos-ff)). **About** (also "About Chronos") shows the version from the bundle ("Development build" outside one),
 links to the project, this version's release notes and new issues, how much has been recorded since when, and where
 the database is. Its icon's hands show the current time.
 

@@ -7,9 +7,15 @@ package enum BundleID {
 
 /// Recorder → viewer: the menu's items that open a part of the viewer.
 package enum ViewerChannel {
-    /// Show Settings. A viewer that isn't running yet gets `settingsArgument` at launch instead: it would miss this.
+    /// Show Settings, at the pane named in `userInfo["pane"]` if any. A viewer that isn't running yet gets
+    /// `settingsArgument` at launch instead, then the pane's name: it would miss this.
     package static let showSettings = Notification.Name("com.kingbuzzman.chronos.viewer.settings")
     package static let settingsArgument = "--settings"
+}
+
+/// Settings' panes, in order.
+package enum SettingsPane: String, CaseIterable, Sendable {
+    case schedule, allowances, firefox, about
 }
 
 /// Viewer → recorder: the schedule was saved, so the recorder looks at its allowances again.
