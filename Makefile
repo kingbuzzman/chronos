@@ -97,4 +97,9 @@ install: $(APP) $(FF_XPI)
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: build run test format lint install clean
+# Back to before Chronos was first installed, to try installing it afresh: quits it, turns off opening at login, and
+# deletes the installed app, Firefox's registration, preferences and permissions. Never what Chronos recorded.
+reset:
+	scripts/reset.sh "$(PREFIX)/Chronos.app"
+
+.PHONY: build run test format lint install clean reset

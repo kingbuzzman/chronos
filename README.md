@@ -112,6 +112,7 @@ Everything is in `~/Library/Application Support/Chronos/chronos.sqlite`. Delete 
 | `make lint` | Checks formatting (`make format` fixes it) |
 | `make install` | Copies the app to `~/Applications` |
 | `make clean` | Deletes everything the build made |
+| `make reset` | Back to before Chronos was installed, to try installing it afresh. Keeps everything it recorded |
 
 How Chronos works inside, and why, is in [DESIGN.md](DESIGN.md).
 
