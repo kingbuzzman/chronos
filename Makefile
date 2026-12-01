@@ -29,7 +29,7 @@ STRICT := scripts/no-warnings.sh
 # Runs the tests under a pseudo-terminal, so their progress is printed as it happens.
 UNBUFFERED := script -q /dev/null
 
-all: $(APP) $(FF_XPI)
+build: $(APP) $(FF_XPI)
 
 # All three executables into one bundle, signed inside out: the nested viewer and Firefox helper first, then the
 # recorder around them. /usr/bin/install -S replaces each file rather than writing over it, so rebuilding while Chronos
@@ -97,4 +97,4 @@ install: $(APP) $(FF_XPI)
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all run test format lint install clean
+.PHONY: build run test format lint install clean

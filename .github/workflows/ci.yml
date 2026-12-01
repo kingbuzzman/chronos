@@ -69,7 +69,7 @@ jobs:
 
       # CI is set on the runner, so the Makefile signs ad hoc rather than with a certificate from the keychain.
       - name: Make the app and extension
-        run: make all
+        run: make build
 
       # upload-artifact drops file permissions and symlinks, which breaks an app bundle, so it's zipped with ditto
       # first. Each file gets a checksum, which the release checks and publishes alongside it.

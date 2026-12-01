@@ -106,7 +106,7 @@ Everything is in `~/Library/Application Support/Chronos/chronos.sqlite`. Delete 
 
 | Command | What it does |
 |---|---|
-| `make` | Builds `build/Chronos.app` and the Firefox extension |
+| `make build` (or `make`) | Builds `build/Chronos.app` and the Firefox extension |
 | `make run` | Runs the build against a test database in `build/`, leaving your real data alone |
 | `make test` | Runs every test |
 | `make lint` | Checks formatting (`make format` fixes it) |
