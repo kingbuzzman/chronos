@@ -18,7 +18,7 @@ import ChronosCore
     }
 
     /// Opens the viewer's Settings at `pane`: asks a running viewer, or starts one that opens them.
-    static func showSettings(_ pane: SettingsPane = .schedule) {
+    static func showSettings(_ pane: SettingsPane = .general) {
         guard !NSRunningApplication.runningApplications(withBundleIdentifier: BundleID.viewer).isEmpty else {
             open(arguments: [ViewerChannel.settingsArgument, pane.rawValue])
             return

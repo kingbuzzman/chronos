@@ -169,14 +169,19 @@ package struct FirefoxHealth: Equatable, Sendable {
             lines.append("– Firefox isn't running, so chronos-ff can't be asked. Open it and check again.")
             return lines
         }
-        lines.append(
-            helperAnswered
-                ? "✓ chronos-ff is connected: its helper answered"
-                : "✗ chronos-ff isn't connected: its helper didn't answer"
-        )
-        lines.append(
-            extensionAnswered ? "✓ chronos-ff answered with the site in front" : "✗ chronos-ff didn't answer"
-        )
+        switch (helperAnswered, extensionAnswered) {
+        case (true, true):
+            lines.append("✓ chronos-ff is connected and answered with the site in front")
+        case (true, false):
+            lines.append("✗ chronos-ff is connected, but didn't answer with the site in front")
+        case (false, true):
+            // The site came through the helper, so it's running: one from before the last build, which Firefox keeps
+            // until chronos-ff reconnects, and too old to answer the check.
+            lines.append("✓ chronos-ff is connected and answered with the site in front")
+            lines.append("⚠︎ Its helper is an older version. Reload chronos-ff in Firefox to update it.")
+        case (false, false):
+            lines.append("✗ chronos-ff isn't connected: its helper didn't answer")
+        }
         if rejected > 0 { lines.append("⚠︎ The helper threw away \(rejected) messages from chronos-ff") }
         return lines
     }

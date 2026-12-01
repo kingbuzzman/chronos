@@ -4,11 +4,24 @@ Each release's notes on GitHub come from its section here (see `.github/workflow
 
 ## Unreleased
 
-- If Firefox's sites stop reaching Chronos, the menu bar's menu warns you 2 minutes after Firefox comes to the
-  front, and a notification says what to do after an hour. **Don't Remind Me** in the notification, or the new
-  **Settings → Firefox**, turns the notifications off; **Check Now** there checks right away, step by step.
+- Firefox's connection is now watched when you use Firefox rather than once an hour: if no site has come 2 minutes
+  after Firefox comes to the front, the menu bar's menu warns you, and after an hour a notification says what to do.
+  **Don't Remind Me** in the notification, or the new **Settings → Firefox**, turns the notifications off.
+- The Firefox check moved from Settings → General to the new **Settings → Firefox**, as **Check Now**. The menu's
+  warning opens it.
+
+## 0.3.0
+
+Firefox that says when it's lost touch, and Chronos at login.
+
+- If Firefox's sites stop reaching Chronos, a notification says so and what to do. Chronos checks once an hour
+  while Firefox is open, and **Check Connection** in Settings → General checks right away, step by step.
 - The Firefox extension now has a toolbar button: a red **!** while it can't reach Chronos, and a popup showing why,
   when Chronos last asked, and what it last sent.
+- Open Chronos at login: a new General pane in Settings turns it on or off. Settings now opens on General.
+- Chronos now records how much you type, click, scroll and move the mouse in each app, in 5-minute chunks: counts
+  only, never which key or where. Nothing shows it yet; it's collected for charts to come. It costs one wake-up every
+  5 minutes while recording, and a write only when there was input.
 
 ## 0.2.0
 

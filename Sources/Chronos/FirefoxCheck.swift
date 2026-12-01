@@ -63,6 +63,8 @@ private let log = Logger(subsystem: BundleID.recorder, category: "firefox")
     /// Whether a domain came since the window opened; if not, what's wrong, found by checking every link now.
     private func look(since: Date, notify: Bool) async {
         if let last = link.lastReport, last >= since { return }
+        // Never set up for Firefox (no make ff-register): nothing to check, and nothing to nag about.
+        guard FirefoxRegistration.check() != .missing else { return }
         let health = await FirefoxHealth.check(firefoxRunning: Self.firefoxIsRunning)
         // Answering now means whatever kept it quiet has passed.
         guard let problem = health.problem ?? (health.firefoxRunning ? nil : .quiet) else { return }

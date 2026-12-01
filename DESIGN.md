@@ -8,7 +8,9 @@ lives in the menu bar, stays dormant between focus changes, and keeps everything
 - **Dormant.** No polling and no timers in the steady state. Chronos wakes only when macOS tells it focus or session
   state changed, writes, and goes back to sleep. The exceptions are one-shot: the one-second settle, and, while
   something with an allowance is in front, a wake-up for the moment it runs out, and, after Firefox comes to the
-  front, the 2-minute and 1-hour checks that chronos-ff answered.
+  front, the 2-minute and 1-hour checks that chronos-ff answered. The one steady timer is the input chunk (see
+  "Input"): while a slot is open, one wake-up at each 5-minute mark of the clock, with slack so macOS can fold it into
+  a wake-up it was making anyway.
 - **Local.** One SQLite file on disk. Nothing leaves the Mac.
 - **Never lose data.** The schema is versioned, and migrations back up the old file before touching it.
 - **Never invent time.** When the true end of a slot is unknown, record less time, not more.
@@ -38,7 +40,7 @@ Chronos.app/                          recorder: menu bar icon, events, writes SQ
 - They're built, versioned and signed together, so they can't be mismatched.
 - The database and `schedule.json` are the only data they share. The recorder passes nothing to the viewer except,
   when testing, the database path; the rest are nudges by distributed notification ("show Settings", "the schedule
-  was saved").
+  was saved", and opening at login's question and answer).
 - Focus time on any `com.kingbuzzman.chronos.*` bundle ID is recorded as Chronos.
 - Quitting the recorder quits the viewer.
 - The recorder is a background app in your login session, not a launchd daemon: a daemon can't see the user's windows.
@@ -121,7 +123,8 @@ recorder ◀── "github.com" ─────── chronos-ff-host ◀── 
   - Without asks, as with Firefox never in front, nothing is scheduled.
 - **Which link is broken** comes from the check below, run when a window finds no domain. An answer to its own
   question means the trouble has passed, so nothing is said. With Firefox closed by then, there's nothing left to
-  ask, and the notice says only that no site came.
+  ask, and the notice says only that no site came. Without `make ff-register`, Firefox was never set up, so nothing
+  is checked or said.
 - **Settings → Firefox** turns the notifications on and off, and its **Check Now** runs the check and shows each link's
   result. The setting is `firefoxReminders` in the recorder's defaults (`com.kingbuzzman.chronos`), which the viewer
   reaches by name, since both change it.
@@ -179,8 +182,8 @@ Storing titles or other metadata can be revisited later as a migration.
 
 ## Events
 
-Everything is driven by notifications. The only timers are the one-second blip check below, and the Firefox checks
-after Firefox comes to the front.
+Everything is driven by notifications. The only timers are the one-second blip check below, the 5-minute input chunk
+while a slot is open (see "Input"), and the Firefox checks after Firefox comes to the front.
 
 | Event | Source | Action |
 |---|---|---|
@@ -196,12 +199,38 @@ after Firefox comes to the front.
 | System clock changed | `NSSystemClockDidChangeNotification` | Close at the old time, open at the new time |
 | Time zone changed | `NSSystemTimeZoneDidChangeNotification` | Nothing to store; the next midnight cut uses the new zone |
 | Accessibility allowed or revoked | `com.apple.accessibility.api` (distributed) | Re-read what's in front and start watching its windows |
+| A 5-minute mark of the clock, while a row is open | The input chunk timer | Credit the input to what's in front; write the chunk that ended |
 
 Each of these, as it starts or ends, is logged with what's still keeping Chronos from recording, if anything:
 `log show --predicate 'subsystem == "com.kingbuzzman.chronos"'`. A gap in the data can be traced to its cause there.
 
 **Resume** means: once the session is active, unlocked, awake, and the screensaver isn't running, open a row for
 whatever is frontmost. Waking into a locked screen doesn't resume until it's unlocked.
+
+### Input
+
+How much input each app got, in 5-minute chunks of the clock, so a long stretch in one app still shows when there was
+typing and clicking in it, and when there was none. Kept apart from slots: a slot says what was in front, `input` says
+how much was done there. Chronos records the counts only and decides nothing from them, such as whether anyone was
+there; that's for reading.
+
+- **Where it comes from:** macOS keeps running totals since login of key presses, clicks, scrolls and mouse moves
+  (`CGEventSource.counterForEventType`), of the hardware (`.hidSystemState`): events posted by software, such as a
+  mouse jiggler, don't count. Counts only: never which key, never where. No permission is needed, and Chronos never
+  sees the events themselves. A reading takes about 7 µs.
+- **Who gets it:** input goes to whatever's in front, the only thing it can be credited to: keys go there anyway.
+  Chronos reads the totals when focus leaves a target and credits the difference since the last reading to it.
+  Scrolling a background window under the pointer counts toward the app in front.
+- **Chunks:** while a slot is open, one wake-up at each 5-minute mark of the clock (`:00`, `:05`, …) credits the input
+  since the last reading to what's in front and writes the chunk that ended: one row per target that had any, in one
+  transaction. A chunk without input writes nothing, so idle time costs a wake-up and no write. The wake-up allows 10
+  seconds of lateness (60 in Low Power Mode) so macOS can fold it into one it was making anyway; input in that
+  lateness counts toward the chunk before. Asleep, locked and the rest, nothing is scheduled; going to sleep writes
+  the chunk so far, and input while recording is stopped is nobody's.
+- **Units:** keys and clicks are real counts. Scrolls and moves depend on the hardware's event rate (one trackpad swipe
+  with momentum is hundreds of scrolls), so they're for comparing, not units.
+- **Losing it:** quitting, logging out or sleeping writes the chunk so far. A crash or power loss loses the chunk in
+  progress, at most 5 minutes of counts, and never any slot.
 
 ## Database
 
@@ -211,7 +240,7 @@ while the recorder writes.
 ```sql
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 3;
+PRAGMA user_version = 4;
 
 CREATE TABLE apps (
     id        INTEGER PRIMARY KEY,
@@ -236,6 +265,21 @@ CREATE INDEX slots_started_at ON slots(started_at);
 
 -- At most one open row, enforced by SQLite (verified: a second open row fails with UNIQUE constraint failed).
 CREATE UNIQUE INDEX slots_one_open ON slots (ended_at IS NULL) WHERE ended_at IS NULL;
+
+-- Input per 5-minute chunk of the clock, per target in front; no row for a chunk without input. See "Input".
+CREATE TABLE input (
+    id         INTEGER PRIMARY KEY,
+    started_at INTEGER NOT NULL CHECK (started_at % 300 = 0),  -- the chunk's start, unix seconds, UTC
+    app_id     INTEGER NOT NULL REFERENCES apps(id),
+    sub_app_id INTEGER REFERENCES apps(id),   -- as in slots
+    domain     TEXT    NOT NULL DEFAULT '',   -- as in slots; forgetting a site clears it here too
+    keys       INTEGER NOT NULL,              -- key presses
+    clicks     INTEGER NOT NULL,              -- mouse and trackpad clicks, any button
+    scrolls    INTEGER NOT NULL,              -- scroll events
+    moves      INTEGER NOT NULL               -- mouse moves and drags
+);
+
+CREATE INDEX input_started_at ON input(started_at);
 ```
 
 ### Writing
@@ -289,6 +333,17 @@ ORDER BY seconds DESC;
   `'%Y-%m'` (month) or `'%Y'` (year).
 - **Live numbers:** add `unixepoch() - started_at` for the open row.
 - **Switch counts:** `SUM(continued = 0)` doesn't count a midnight carry-over as a switch.
+- **Input over time:** a chunk can have several rows, one per target in front during it (and two for the same target
+  if recording stopped and started again within it), so sum by chunk:
+
+```sql
+-- Monday's input in one app, per 5 minutes
+SELECT datetime(i.started_at, 'unixepoch', 'localtime'), SUM(i.keys), SUM(i.clicks), SUM(i.scrolls), SUM(i.moves)
+FROM input i JOIN apps a ON a.id = i.app_id
+WHERE a.bundle_id = 'com.apple.Terminal' AND i.started_at >= unixepoch('2026-11-16', 'utc')
+  AND i.started_at < unixepoch('2026-11-17', 'utc')
+GROUP BY i.started_at;
+```
 
 ### Migrations
 
@@ -297,13 +352,20 @@ ORDER BY seconds DESC;
   them.
 - Each step runs in one transaction. A failed step rolls back, and the recorder refuses to run against a half-migrated
   file.
-- Steps move all existing data into the new format. A migration never drops data.
+- Steps move all existing data into the new format. A migration never drops data, except a guess Chronos no longer
+  makes; the backup keeps it.
+- A step whose result can be seen in the file (`Schema.alreadyApplied`) is counted rather than run when it's already
+  there. A database whose version is behind its shape, say from being fixed by hand, catches up instead of failing.
 - The viewer refuses to open a database newer than it understands. Shipping both in one bundle makes that unlikely.
 - **Version 2** renamed `slots.domain` to `detail`, when Terminal programs joined browser hosts in it.
 - **Version 3** made each Terminal program an app of its own (`apps.kind = 'program'`), pointed Terminal's slots at it
   with `sub_app_id`, and renamed `detail` back to `domain`, which holds only browser hosts again. "Only one of
   `domain` and `sub_app_id`" is enforced by the recorder, since SQLite can't add a check to an existing table without
   rebuilding it.
+- **Version 4** marked slots `away` and kept per-slot input counts.
+- **Version 5** moved input off slots into `input`, spreading each slot's counts over the 5-minute chunks it overlaps
+  by its time in each, and dropped `away`. Nothing was measured before version 4, so earlier time has no rows:
+  unknown, which isn't the same as no input.
 
 ```sql
 -- Time in claude, whatever it ran in; and Terminal's time, by program
@@ -420,11 +482,23 @@ minutes a day during Work. Going over brings a notification, and that's all.
 
 ### Settings and About
 
-Settings (⌘, or the app menu in the viewer, or "Settings…" in the menu bar) has four panes. **Schedule** edits the
+Settings (⌘, or the app menu in the viewer, or "Settings…" in the menu bar) has five panes, and opens on the first.
+**General** turns opening at login on and off (below). **Schedule** edits the
 labels above, and **Allowances** the allowances. **Firefox** turns its notifications on and off and checks the way
 from chronos-ff (see [Firefox: chronos-ff](#firefox-chronos-ff)). **About** (also "About Chronos") shows the version from the bundle ("Development build" outside one),
 links to the project, this version's release notes and new issues, how much has been recorded since when, and where
 the database is. Its icon's hands show the current time.
+
+### Opening at login
+
+- **The recorder registers itself,** with `SMAppService.mainApp`: only an app can make itself a login item, and the
+  recorder is what should open. Whichever `Chronos.app` is running is the one registered.
+- **The viewer only asks.** General's toggle posts `com.kingbuzzman.chronos.login.set` (on or off) and, when it
+  appears, `com.kingbuzzman.chronos.login.ask`. The recorder answers both with `com.kingbuzzman.chronos.login.status`:
+  `on`, `off` or `needsApproval`, plus the error if registering failed.
+- **No answer in two seconds** means the recorder isn't running; the toggle stays off-limits and says so.
+- **`needsApproval`:** registered, but switched off under System Settings → General → Login Items. The toggle shows
+  on, with a link to that pane.
 
 ## Permissions
 
@@ -516,6 +590,9 @@ database.
 - **Top-level domain grouping:** for the viewer, `github.com` is easy, but `bbc.co.uk` needs a public suffix list.
   Decide when the viewer shows domains.
 - **More metadata,** such as window titles: added through a migration if wanted.
+- **Plotting input:** the viewer shows nothing of `input` yet. The plan: for an app on a day, when it was in front
+  (from `slots`) with its keys, clicks, scrolls and moves per 5 minutes along the same time axis (from `input`), so
+  a long stretch shows where there was typing and clicking and where there was none.
 - **Excluded apps** and **private-window handling:** display decisions, made once there's data.
 - **Signing releases** with a Developer ID, so a downloaded Chronos opens without a warning and keeps its permissions
   across updates.

@@ -81,6 +81,17 @@ struct FirefoxHealthTests {
         #expect(health.problem == nil)
     }
 
+    @Test func linesSayAnOlderHelperIsConnectedNotThatItIsnt() {
+        let health = FirefoxHealth(firefoxRunning: true, registration: registered, extensionAnswered: true)
+
+        #expect(
+            health.lines.dropFirst() == [
+                "✓ chronos-ff is connected and answered with the site in front",
+                "⚠︎ Its helper is an older version. Reload chronos-ff in Firefox to update it.",
+            ]
+        )
+    }
+
     @Test func noHostMeansTheExtensionIsntConnected() {
         let health = FirefoxHealth(firefoxRunning: true, registration: registered)
 
@@ -118,8 +129,7 @@ struct FirefoxHealthTests {
         #expect(
             health.lines == [
                 "✓ Registered with Firefox: /Applications/Chronos.app/Contents/Helpers/chronos-ff-host",
-                "✓ chronos-ff is connected: its helper answered",
-                "✗ chronos-ff didn't answer",
+                "✗ chronos-ff is connected, but didn't answer with the site in front",
                 "⚠︎ The helper threw away 2 messages from chronos-ff",
             ]
         )

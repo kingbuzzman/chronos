@@ -35,8 +35,8 @@ UNBUFFERED := script -q /dev/null
 all: $(APP) $(FF_XPI)
 
 # All three executables into one bundle, signed inside out: the nested viewer and Firefox helper first, then the
-# recorder around them. install -S replaces each file rather than writing over it, so rebuilding while Chronos runs
-# doesn't crash it. A missing certificate fails before the build rather than after it.
+# recorder around them. /usr/bin/install -S replaces each file rather than writing over it, so rebuilding while Chronos
+# runs doesn't crash it; the full path, since GNU install (from Homebrew, say) takes -S to mean something else. A missing certificate fails before the build rather than after it.
 $(APP): $(SOURCES) $(RESOURCES) $(ICON) VERSION Makefile
 	@if [ "$(SIGN_IDENTITY)" != "-" ] && ! security find-identity -p codesigning | grep -q -F -- "$(SIGN_IDENTITY)"; then \
 		echo 'error: no code-signing certificate "$(SIGN_IDENTITY)" in the keychain: create it as README.md says' \
@@ -45,15 +45,15 @@ $(APP): $(SOURCES) $(RESOURCES) $(ICON) VERSION Makefile
 	fi
 	$(STRICT) swift build $(SWIFTPM) -c release
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources $(VIEWER)/Contents/MacOS $(VIEWER)/Contents/Resources
-	/usr/bin/install -m 644 $(ICON) $(APP)/Contents/Resources/AppIcon.icns
-	/usr/bin/install -m 644 $(ICON) $(VIEWER)/Contents/Resources/AppIcon.icns
-	/usr/bin/install -m 755 "$$(swift build $(SWIFTPM) -c release --show-bin-path)/Chronos" $(APP)/Contents/MacOS/Chronos
-	/usr/bin/install -m 755 "$$(swift build $(SWIFTPM) -c release --show-bin-path)/ChronosViewer" \
+	/usr/bin/install -S -m 644 $(ICON) $(APP)/Contents/Resources/AppIcon.icns
+	/usr/bin/install -S -m 644 $(ICON) $(VIEWER)/Contents/Resources/AppIcon.icns
+	/usr/bin/install -S -m 755 "$$(swift build $(SWIFTPM) -c release --show-bin-path)/Chronos" $(APP)/Contents/MacOS/Chronos
+	/usr/bin/install -S -m 755 "$$(swift build $(SWIFTPM) -c release --show-bin-path)/ChronosViewer" \
 		$(VIEWER)/Contents/MacOS/ChronosViewer
-	/usr/bin/install -m 755 "$$(swift build $(SWIFTPM) -c release --show-bin-path)/chronos-ff-host" \
+	/usr/bin/install -S -m 755 "$$(swift build $(SWIFTPM) -c release --show-bin-path)/chronos-ff-host" \
 		$(APP)/Contents/Helpers/chronos-ff-host
-	/usr/bin/install -m 644 Resources/Chronos-Info.plist $(APP)/Contents/Info.plist
-	/usr/bin/install -m 644 Resources/Viewer-Info.plist $(VIEWER)/Contents/Info.plist
+	/usr/bin/install -S -m 644 Resources/Chronos-Info.plist $(APP)/Contents/Info.plist
+	/usr/bin/install -S -m 644 Resources/Viewer-Info.plist $(VIEWER)/Contents/Info.plist
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" $(APP)/Contents/Info.plist
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" $(VIEWER)/Contents/Info.plist
 	codesign --force --sign "$(SIGN_IDENTITY)" --options runtime $(VIEWER)

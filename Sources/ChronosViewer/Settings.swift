@@ -72,12 +72,14 @@ import SwiftUI
 @MainActor final class SettingsWindow {
     private let window: NSWindow
     private let tabs = NSTabViewController()
+    private let login = LoginStore()
 
     init(schedule: ScheduleStore) {
         tabs.tabStyle = .toolbar
         for pane in SettingsPane.allCases {
             let (title, symbol, view) =
                 switch pane {
+                case .general: ("General", "gearshape", AnyView(GeneralSettings(login: login)))
                 case .schedule: ("Schedule", "calendar", AnyView(ScheduleSettings(store: schedule)))
                 case .allowances: ("Allowances", "hourglass", AnyView(AllowanceSettings(store: schedule)))
                 case .firefox: ("Firefox", "globe", AnyView(FirefoxSettings()))

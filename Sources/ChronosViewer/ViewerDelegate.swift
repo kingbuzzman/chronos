@@ -35,13 +35,13 @@ import SwiftUI
             object: nil,
             queue: .main
         ) { [weak self] note in
-            let pane = (note.userInfo?["pane"] as? String).flatMap(SettingsPane.init) ?? .schedule
+            let pane = (note.userInfo?["pane"] as? String).flatMap(SettingsPane.init) ?? .general
             MainActor.assumeIsolated { self?.settings.show(pane) }
         }
         // Started by the menu bar's "Settings…", maybe followed by a pane's name.
         let arguments = CommandLine.arguments
         if let index = arguments.firstIndex(of: ViewerChannel.settingsArgument) {
-            let pane = arguments.dropFirst(index + 1).first.flatMap(SettingsPane.init) ?? .schedule
+            let pane = arguments.dropFirst(index + 1).first.flatMap(SettingsPane.init) ?? .general
             settings.show(pane)
         }
     }
@@ -70,7 +70,7 @@ import SwiftUI
     }
 
     @objc private func showSettings() {
-        settings.show(.schedule)
+        settings.show(.general)
     }
 
     @objc private func showAbout() {
